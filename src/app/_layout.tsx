@@ -27,7 +27,11 @@ export default function RootLayout() {
           options={{
             title: 'Home',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="home-outline" size={size} color={color as string} />
+              <Ionicons
+                name="home-outline"
+                size={size}
+                color={color as string}
+              />
             ),
           }}
         />
@@ -37,7 +41,25 @@ export default function RootLayout() {
           options={{
             title: 'Workouts',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="barbell-outline" size={size} color={color as string} />
+              <Ionicons
+                name="barbell-outline"
+                size={size}
+                color={color as string}
+              />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="explore"
+          options={{
+            title: 'Explore',
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons
+                name="compass-outline"
+                size={size}
+                color={color as string}
+              />
             ),
           }}
         />

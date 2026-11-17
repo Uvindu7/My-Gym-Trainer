@@ -5,48 +5,56 @@ import {
     Text,
     StyleSheet,
     ScrollView,
-    TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+
+type IconName = keyof typeof Ionicons.glyphMap;
 
 const GREEN = '#B6F23A';
 const BACKGROUND = '#101210';
 const CARD = '#1C201B';
 
-const workouts = [
-    {
-        day: 'MONDAY',
-        title: 'Push + Quads + Abs',
-        description: 'Chest • Shoulders • Triceps • Quads',
-        exercises: 8,
-        duration: '75–90 min',
-        icon: 'barbell-outline',
-    },
-    {
-        day: 'WEDNESDAY',
-        title: 'Pull + Legs + Biceps',
-        description: 'Back • Biceps • Hamstrings',
-        exercises: 8,
-        duration: '75–90 min',
-        icon: 'fitness-outline',
-    },
-    {
-        day: 'THURSDAY',
-        title: 'Cardio + Core',
-        description: 'Treadmill • Cycling • Abs',
-        exercises: 6,
-        duration: '40–50 min',
-        icon: 'bicycle-outline',
-    },
-    {
-        day: 'SATURDAY',
-        title: 'Full Body + Arms + Abs',
-        description: 'Full Body • Arms • Core',
-        exercises: 8,
-        duration: '75–90 min',
-        icon: 'body-outline',
-    },
-];
+const workouts: {
+    day: string;
+    title: string;
+    description: string;
+    exercises: number;
+    duration: string;
+    icon: IconName;
+}[] = [
+        {
+            day: 'MONDAY',
+            title: 'Push + Quads + Abs',
+            description: 'Chest • Shoulders • Triceps • Quads',
+            exercises: 8,
+            duration: '75–90 min',
+            icon: 'barbell-outline',
+        },
+        {
+            day: 'WEDNESDAY',
+            title: 'Pull + Legs + Biceps',
+            description: 'Back • Biceps • Hamstrings',
+            exercises: 8,
+            duration: '75–90 min',
+            icon: 'fitness-outline',
+        },
+        {
+            day: 'THURSDAY',
+            title: 'Cardio + Core',
+            description: 'Treadmill • Cycling • Abs',
+            exercises: 6,
+            duration: '40–50 min',
+            icon: 'bicycle-outline',
+        },
+        {
+            day: 'SATURDAY',
+            title: 'Full Body + Arms + Abs',
+            description: 'Full Body • Arms • Core',
+            exercises: 8,
+            duration: '75–90 min',
+            icon: 'body-outline',
+        },
+    ];
 
 export default function WorkoutsScreen() {
     return (
@@ -59,29 +67,28 @@ export default function WorkoutsScreen() {
                 </Text>
             </View>
 
-            {workouts.map((workout, index) => (
-                <TouchableOpacity
-                    key={workout.day}
-                    style={styles.card}
-                    activeOpacity={0.8}
-                >
+            {workouts.map((workout) => (
+                <View key={workout.day} style={styles.card}>
                     <View style={styles.cardTop}>
                         <View style={styles.iconBox}>
                             <Ionicons
-                                name={workout.icon as any}
+                                name={workout.icon}
                                 size={26}
                                 color={GREEN}
                             />
                         </View>
+
                         <Text style={styles.day}>{workout.day}</Text>
+
                         <Ionicons
                             name="chevron-forward"
                             size={22}
-                            color="#888"
+                            color="#888888"
                         />
                     </View>
 
                     <Text style={styles.title}>{workout.title}</Text>
+
                     <Text style={styles.cardDescription}>
                         {workout.description}
                     </Text>
@@ -89,20 +96,26 @@ export default function WorkoutsScreen() {
                     <View style={styles.divider} />
 
                     <View style={styles.cardBottom}>
-                        <Text style={styles.info}>
+                        <View style={styles.info}>
                             <Ionicons name="barbell-outline" size={15} color={GREEN} />
-                            {' '}{workout.exercises} Exercises
-                        </Text>
-                        <Text style={styles.info}>
+                            <Text style={styles.infoText}>
+                                {workout.exercises} Exercises
+                            </Text>
+                        </View>
+
+                        <View style={styles.info}>
                             <Ionicons name="time-outline" size={15} color={GREEN} />
-                            {' '}{workout.duration}
-                        </Text>
+                            <Text style={styles.infoText}>
+                                {workout.duration}
+                            </Text>
+                        </View>
                     </View>
-                </TouchableOpacity>
+                </View>
             ))}
 
             <View style={styles.restCard}>
-                <Ionicons name="moon-outline" size={24} color={GREEN} />
+                <Ionicons name="moon-outline" size={25} color={GREEN} />
+
                 <View style={{ marginLeft: 12 }}>
                     <Text style={styles.restTitle}>Recovery Days</Text>
                     <Text style={styles.restDescription}>
@@ -123,7 +136,7 @@ const styles = StyleSheet.create({
         padding: 20,
     },
     header: {
-        marginTop: 25,
+        marginTop: 30,
         marginBottom: 25,
     },
     subtitle: {
@@ -139,7 +152,7 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
     description: {
-        color: '#999',
+        color: '#999999',
         fontSize: 14,
         marginTop: 8,
     },
@@ -178,7 +191,7 @@ const styles = StyleSheet.create({
         marginTop: 18,
     },
     cardDescription: {
-        color: '#999',
+        color: '#999999',
         fontSize: 13,
         marginTop: 7,
     },
@@ -192,6 +205,11 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
     },
     info: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    infoText: {
         color: '#CCCCCC',
         fontSize: 12,
     },
@@ -209,7 +227,7 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
     },
     restDescription: {
-        color: '#999',
+        color: '#999999',
         fontSize: 12,
         marginTop: 5,
     },
