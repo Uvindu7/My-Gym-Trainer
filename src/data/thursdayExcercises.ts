@@ -9,10 +9,13 @@ export interface Exercise {
 }
 
 export const exerciseImages: Record<string, ImageSourcePropType> = {
-    'Warm-up walking': require('@/assets/images/exercises/w1.jpg'),
-    'Incline treadmill walking': require('@/assets/images/exercises/w2.jpg'),
-    'Stationary cycling': require('@/assets/images/exercises/w3.jpg'),
-    'Plank': require('@/assets/images/exercises/w4.jpg'),
+    'Warm-up walking': require('@/assets/images/exercises/t1.jpg'),
+    'Incline treadmill walking': require('@/assets/images/exercises/t2.jpg'),
+    'Stationary cycling': require('@/assets/images/exercises/t3.jpg'),
+    'Plank': require('@/assets/images/exercises/m8.jpg'),
+    'Side Plank': require('@/assets/images/exercises/t5.jpg'),
+    'Stretching': require('@/assets/images/exercises/t6.jpg'),
+
 
 };
 
