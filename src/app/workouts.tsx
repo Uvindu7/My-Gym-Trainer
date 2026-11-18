@@ -10,10 +10,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { mondayExercises, exerciseImages as mondayImages, Exercise } from '@/data/mondayExercises';
 import { wednesdayExercises, exerciseImages as wednesdayImages } from '@/data/wednesdayExercises';
+import { thursdayExercises, exerciseImages as thursdayImages } from '@/data/thursdayExcercises';
+import { saturdayExercises, exerciseImages as saturdayImages } from '@/data/saturdayExcercises';
 
 const allExerciseImages = {
   ...mondayImages,
   ...wednesdayImages,
+  ...thursdayImages,
+  ...saturdayImages,
 };
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -58,6 +62,7 @@ const workouts: WorkoutPlan[] = [
     exercises: 6,
     duration: '40–50 min',
     icon: 'bicycle-outline',
+    exerciseList: thursdayExercises,
   },
   {
     day: 'SATURDAY',
@@ -66,6 +71,7 @@ const workouts: WorkoutPlan[] = [
     exercises: 8,
     duration: '75–90 min',
     icon: 'body-outline',
+    exerciseList: saturdayExercises,
   },
 ];
 
