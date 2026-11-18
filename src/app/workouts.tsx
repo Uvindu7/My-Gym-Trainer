@@ -8,7 +8,13 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { mondayExercises, exerciseImages, Exercise } from '@/data/mondayExercises';
+import { mondayExercises, exerciseImages as mondayImages, Exercise } from '@/data/mondayExercises';
+import { wednesdayExercises, exerciseImages as wednesdayImages } from '@/data/wednesdayExercises';
+
+const allExerciseImages = {
+  ...mondayImages,
+  ...wednesdayImages,
+};
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -43,6 +49,7 @@ const workouts: WorkoutPlan[] = [
     exercises: 8,
     duration: '75–90 min',
     icon: 'fitness-outline',
+    exerciseList: wednesdayExercises,
   },
   {
     day: 'THURSDAY',
@@ -138,9 +145,9 @@ export default function WorkoutsScreen() {
                     ]}
                   >
                     {/* Exercise Image */}
-                    {exercise.imageKey && exerciseImages[exercise.imageKey] ? (
+                    {exercise.imageKey && allExerciseImages[exercise.imageKey] ? (
                       <Image
-                        source={exerciseImages[exercise.imageKey]}
+                        source={allExerciseImages[exercise.imageKey]}
                         style={styles.exerciseImage}
                       />
                     ) : (
