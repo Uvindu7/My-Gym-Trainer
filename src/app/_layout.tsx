@@ -49,20 +49,6 @@ export default function RootLayout() {
             ),
           }}
         />
-
-        <Tabs.Screen
-          name="explore"
-          options={{
-            title: 'Explore',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="compass-outline"
-                size={size}
-                color={color as string}
-              />
-            ),
-          }}
-        />
       </Tabs>
     </>
   );
