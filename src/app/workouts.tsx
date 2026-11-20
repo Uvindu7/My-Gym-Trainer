@@ -76,8 +76,24 @@ const workouts: WorkoutPlan[] = [
 ];
 
 export default function WorkoutsScreen() {
+  const getTodayWorkoutDay = () => {
+    const day = new Date().getDay();
+    switch (day) {
+      case 1:
+        return 'MONDAY';
+      case 3:
+        return 'WEDNESDAY';
+      case 4:
+        return 'THURSDAY';
+      case 6:
+        return 'SATURDAY';
+      default:
+        return 'MONDAY';
+    }
+  };
+
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({
-    MONDAY: true,
+    [getTodayWorkoutDay()]: true,
   });
 
   const toggleExpand = (day: string) => {
@@ -132,46 +148,65 @@ export default function WorkoutsScreen() {
             </TouchableOpacity>
 
             {isExpanded && workout.exerciseList && (
-              <View style={styles.exerciseContainer}>
-                <View style={styles.tableHeader}>
-                  <Text style={[styles.colIndex, { width: 60 }]}>#</Text>
-                  <Text style={styles.colExercise}>Exercise</Text>
-                  <Text style={styles.colSets}>Sets</Text>
-                  <Text style={styles.colReps}>Reps</Text>
-                </View>
+              <View style={styles.exerciseListContainer}>
+                {workout.exerciseList.map((exercise) => {
+                  const imageSource =
+                    exercise.imageKey && allExerciseImages[exercise.imageKey]
+                      ? allExerciseImages[exercise.imageKey]
+                      : null;
 
-                {workout.exerciseList.map((exercise, index) => (
-                  <View
-                    key={exercise.id}
-                    style={[
-                      styles.exerciseRow,
-                      index === workout.exerciseList!.length - 1 && {
-                        borderBottomWidth: 0,
-                      },
-                    ]}
-                  >
-                    {/* Exercise Image */}
-                    {exercise.imageKey && allExerciseImages[exercise.imageKey] ? (
-                      <Image
-                        source={allExerciseImages[exercise.imageKey]}
-                        style={styles.exerciseImage}
-                      />
-                    ) : (
-                      <View style={styles.exerciseImagePlaceholder}>
-                        <Text style={styles.exerciseNumber}>{exercise.id}</Text>
+                  return (
+                    <View key={exercise.id} style={styles.exerciseBigCard}>
+                      {/* Big Clean Workout Image */}
+                      <View style={styles.imageFrame}>
+                        {imageSource ? (
+                          <Image
+                            source={imageSource}
+                            style={styles.bigExerciseImage}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View style={styles.bigImagePlaceholder}>
+                            <Ionicons name="barbell-outline" size={44} color="#45543D" />
+                          </View>
+                        )}
+                        {/* Number Badge */}
+                        <View style={styles.stepBadge}>
+                          <Text style={styles.stepBadgeText}>
+                            #{exercise.id < 10 ? `0${exercise.id}` : exercise.id}
+                          </Text>
+                        </View>
                       </View>
-                    )}
 
-                    {/* Exercise Details */}
-                    <Text style={styles.exerciseName}>{exercise.name}</Text>
-                    <View style={styles.setsBadge}>
-                      <Text style={styles.setsText}>{exercise.sets}</Text>
+                      {/* Exercise Details */}
+                      <View style={styles.exerciseInfoBox}>
+                        <Text style={styles.exerciseCardTitle}>{exercise.name}</Text>
+
+                        <View style={styles.exercisePillsRow}>
+                          <View style={styles.pillBadge}>
+                            <Ionicons name="layers-outline" size={14} color={GREEN} />
+                            <Text style={styles.pillText}>
+                              {exercise.sets} {exercise.sets === 1 ? 'Set' : 'Sets'}
+                            </Text>
+                          </View>
+
+                          <View style={[styles.pillBadge, styles.repsPillBadge]}>
+                            <Ionicons
+                              name={
+                                exercise.reps.includes('min') || exercise.reps.includes('sec')
+                                  ? 'time-outline'
+                                  : 'repeat-outline'
+                              }
+                              size={14}
+                              color={GREEN}
+                            />
+                            <Text style={styles.repsPillText}>{exercise.reps}</Text>
+                          </View>
+                        </View>
+                      </View>
                     </View>
-                    <View style={styles.repsBadge}>
-                      <Text style={styles.repsText}>{exercise.reps}</Text>
-                    </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
 
@@ -276,106 +311,89 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 7,
   },
-  exerciseContainer: {
-    marginTop: 16,
-    backgroundColor: '#151814',
-    borderRadius: 14,
-    padding: 14,
+  exerciseListContainer: {
+    marginTop: 18,
+    gap: 14,
+  },
+  exerciseBigCard: {
+    backgroundColor: '#141813',
+    borderRadius: 16,
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#282F24',
+    borderColor: '#262F22',
   },
-  tableHeader: {
-    flexDirection: 'row',
+  imageFrame: {
+    width: '100%',
+    height: 195,
+    backgroundColor: '#1E251B',
+    position: 'relative',
+  },
+  bigExerciseImage: {
+    width: '100%',
+    height: '100%',
+  },
+  bigImagePlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#262D22',
-    marginBottom: 4,
+    backgroundColor: '#181E15',
   },
-  colIndex: {
-    width: 24,
-    color: '#777777',
-    fontSize: 11,
-    fontWeight: 'bold',
+  stepBadge: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    backgroundColor: 'rgba(16, 20, 15, 0.85)',
+    paddingVertical: 5,
+    paddingHorizontal: 11,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#34442A',
   },
-  colExercise: {
-    flex: 1,
-    color: '#777777',
-    fontSize: 11,
+  stepBadgeText: {
+    color: GREEN,
+    fontSize: 12,
     fontWeight: 'bold',
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  colSets: {
-    width: 48,
-    textAlign: 'center',
-    color: '#777777',
-    fontSize: 11,
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
+  exerciseInfoBox: {
+    padding: 14,
   },
-  colReps: {
-    width: 75,
-    textAlign: 'right',
-    color: '#777777',
-    fontSize: 11,
+  exerciseCardTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
     fontWeight: 'bold',
-    textTransform: 'uppercase',
+    marginBottom: 10,
   },
-  exerciseRow: {
+  exercisePillsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1F241D',
+    gap: 10,
   },
-  exerciseImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    marginRight: 10,
-  },
-  exerciseImagePlaceholder: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: '#252B22',
-    justifyContent: 'center',
+  pillBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 10,
+    gap: 6,
+    backgroundColor: '#20281B',
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#2D3926',
   },
-  exerciseNumber: {
-    color: GREEN,
-    fontSize: 14,
-    fontWeight: 'bold',
+  repsPillBadge: {
+    backgroundColor: '#25341C',
+    borderColor: '#374C26',
   },
-  exerciseName: {
-    flex: 1,
-    color: '#FFFFFF',
-    fontSize: 13,
+  pillText: {
+    color: '#D0D0D0',
+    fontSize: 12,
     fontWeight: '600',
-    paddingRight: 6,
   },
-  setsBadge: {
-    width: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  setsText: {
-    color: '#E0E0E0',
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  repsBadge: {
-    width: 75,
-    alignItems: 'flex-end',
-  },
-  repsText: {
+  repsPillText: {
     color: GREEN,
     fontSize: 12,
     fontWeight: '700',
-    textAlign: 'right',
   },
   divider: {
     height: 1,
