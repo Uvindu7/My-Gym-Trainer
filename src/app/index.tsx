@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import {
+  initDatabase,
+  getLatestUserMetrics,
+  saveUserMetrics,
+  getCompletedDays,
+  toggleCompletedDay as toggleCompletedDayDB,
+} from '../db';
 
 const GREEN = '#B6F23A';
 const BACKGROUND = '#101210';
@@ -31,14 +38,34 @@ export default function HomeScreen() {
     return `${y}-${m}-${d}`;
   };
 
-  // Marked Doing Days (Manually marked by user - starts empty)
+  // Scheduled workout lookup
+  function getWorkoutForDay(dateObj: Date) {
+    const day = dateObj.getDay();
+    switch (day) {
+      case 1:
+        return { name: 'Push + Quads + Abs', tag: 'MONDAY • STRENGTH', exercises: '8 Exercises • 75–90 min' };
+      case 3:
+        return { name: 'Pull + Legs + Biceps', tag: 'WEDNESDAY • STRENGTH', exercises: '8 Exercises • 75–90 min' };
+      case 4:
+        return { name: 'Cardio + Core', tag: 'THURSDAY • ENDURANCE', exercises: '6 Activities • 40–50 min' };
+      case 6:
+        return { name: 'Full Body + Arms + Abs', tag: 'SATURDAY • FULL BODY', exercises: '8 Exercises • 75–90 min' };
+      default:
+        return { name: 'Rest & Recovery Day', tag: 'RECOVERY', exercises: 'Hydration • Mobility • Sleep 🌙' };
+    }
+  }
+
+  // Marked Doing Days (Manually marked by user - persisted in SQLite)
   const [completedDays, setCompletedDays] = useState<string[]>([]);
 
-  // Toggle mark day as done manually
+  // Toggle mark day as done manually and persist to SQLite
   const toggleMarkDay = (dateObj: Date) => {
     const key = getDateKey(dateObj);
     setCompletedDays((prev) =>
       prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]
+    );
+    toggleCompletedDayDB(key, getWorkoutForDay(dateObj).name).catch((err) =>
+      console.error('SQLite toggle day error:', err)
     );
   };
 
@@ -63,10 +90,46 @@ export default function HomeScreen() {
   });
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Calculate BMI and save metrics
-  const calculateAndSave = () => {
+  // Load saved user metrics and completed days from SQLite database on mount
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      try {
+        await initDatabase();
+        const [metrics, days] = await Promise.all([
+          getLatestUserMetrics(),
+          getCompletedDays(),
+        ]);
+        if (isMounted) {
+          if (metrics) {
+            setHeightInput(String(metrics.height));
+            setWeightInput(String(metrics.weight));
+            setAgeInput(String(metrics.age));
+            setSavedData({
+              height: String(metrics.height),
+              weight: String(metrics.weight),
+              age: String(metrics.age),
+              bmi: String(metrics.bmi),
+            });
+          }
+          if (days && days.length > 0) {
+            setCompletedDays(days);
+          }
+        }
+      } catch (err) {
+        console.error('Error loading SQLite initial data:', err);
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Calculate BMI and save metrics to state & SQLite
+  const calculateAndSave = async () => {
     const h = parseFloat(heightInput);
     const w = parseFloat(weightInput);
+    const a = parseInt(ageInput, 10) || 0;
     if (h > 0 && w > 0) {
       const calculated = (w / Math.pow(h / 100, 2)).toFixed(1);
       setSavedData({
@@ -77,6 +140,9 @@ export default function HomeScreen() {
       });
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
+
+      // Save to SQLite
+      await saveUserMetrics(h, w, a, parseFloat(calculated));
     }
   };
 
@@ -167,22 +233,6 @@ export default function HomeScreen() {
     if (totalWorkoutDaysInMonth === 0) return 0;
     return Math.min(100, Math.round((completeDaysInMonth / totalWorkoutDaysInMonth) * 100));
   }, [completeDaysInMonth, totalWorkoutDaysInMonth]);
-
-  const getWorkoutForDay = (dateObj: Date) => {
-    const day = dateObj.getDay();
-    switch (day) {
-      case 1:
-        return { name: 'Push + Quads + Abs', tag: 'MONDAY • STRENGTH', exercises: '8 Exercises • 75–90 min' };
-      case 3:
-        return { name: 'Pull + Legs + Biceps', tag: 'WEDNESDAY • STRENGTH', exercises: '8 Exercises • 75–90 min' };
-      case 4:
-        return { name: 'Cardio + Core', tag: 'THURSDAY • ENDURANCE', exercises: '6 Activities • 40–50 min' };
-      case 6:
-        return { name: 'Full Body + Arms + Abs', tag: 'SATURDAY • FULL BODY', exercises: '8 Exercises • 75–90 min' };
-      default:
-        return { name: 'Rest & Recovery Day', tag: 'RECOVERY', exercises: 'Hydration • Mobility • Sleep 🌙' };
-    }
-  };
 
   const selectedWorkout = getWorkoutForDay(selectedDate);
   const isSelectedDateMarked = completedDays.includes(getDateKey(selectedDate));
