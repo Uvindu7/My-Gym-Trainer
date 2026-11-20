@@ -174,15 +174,15 @@ export default function HomeScreen() {
 
   const daysOfWeek = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-  // Days in current month
-  const calendarDays = useMemo(() => {
+  // Days in current month chunked into 7-day rows (guarantees perfect column alignment)
+  const calendarWeeks = useMemo(() => {
     const firstDayIndex = new Date(year, month, 1).getDay(); // 0 is Sun
     const adjustedFirstDay = (firstDayIndex + 6) % 7; // 0 is Mon, 6 is Sun
     const totalDays = new Date(year, month + 1, 0).getDate();
 
     const days: ({ day: number; isCurrentMonth: boolean; dateObj: Date } | null)[] = [];
 
-    // Empty padding slots
+    // Empty padding slots for start of month
     for (let i = 0; i < adjustedFirstDay; i++) {
       days.push(null);
     }
@@ -196,7 +196,18 @@ export default function HomeScreen() {
       });
     }
 
-    return days;
+    // Pad end of last week so every week row has exactly 7 slots
+    while (days.length % 7 !== 0) {
+      days.push(null);
+    }
+
+    // Chunk into 7-day weeks
+    const weeks: (typeof days)[] = [];
+    for (let i = 0; i < days.length; i += 7) {
+      weeks.push(days.slice(i, i + 7));
+    }
+
+    return weeks;
   }, [year, month]);
 
   const changeMonth = (direction: number) => {
@@ -342,70 +353,75 @@ export default function HomeScreen() {
         {/* Days of Week Header */}
         <View style={styles.daysRow}>
           {daysOfWeek.map((d, index) => (
-            <Text key={index} style={styles.dayOfWeekText}>
-              {d}
-            </Text>
+            <View key={index} style={styles.dayColContainer}>
+              <Text style={styles.dayOfWeekText}>{d}</Text>
+            </View>
           ))}
         </View>
 
-        {/* Days Grid */}
-        <View style={styles.grid}>
-          {calendarDays.map((item, index) => {
-            if (!item) {
-              return <View key={index} style={styles.dayCell} />;
-            }
+        {/* Days Grid: Rendered Row by Row (7 days per row) */}
+        <View style={styles.weeksContainer}>
+          {calendarWeeks.map((week, weekIndex) => (
+            <View key={weekIndex} style={styles.weekRow}>
+              {week.map((item, colIndex) => {
+                if (!item) {
+                  return <View key={colIndex} style={styles.dayColContainer} />;
+                }
 
-            const { day, dateObj } = item;
-            const selected = isDateSelected(dateObj);
-            const today = isToday(dateObj);
-            const workout = isWorkoutDay(dateObj);
-            const isMarked = completedDays.includes(getDateKey(dateObj));
+                const { day, dateObj } = item;
+                const selected = isDateSelected(dateObj);
+                const today = isToday(dateObj);
+                const workout = isWorkoutDay(dateObj);
+                const isMarked = completedDays.includes(getDateKey(dateObj));
 
-            return (
-              <TouchableOpacity
-                key={index}
-                style={[
-                  styles.dayCell,
-                  isMarked && styles.markedDayCell,
-                  today && styles.todayDayCell,
-                  selected && styles.selectedDayCell,
-                ]}
-                onPress={() => handleDayPress(dateObj)}
-                onLongPress={() => toggleMarkDay(dateObj)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.dayNumberText,
-                    isMarked && styles.markedDayNumberText,
-                    today && styles.todayDayNumberText,
-                    selected && styles.selectedDayNumberText,
-                  ]}
-                >
-                  {day}
-                </Text>
+                return (
+                  <View key={colIndex} style={styles.dayColContainer}>
+                    <TouchableOpacity
+                      style={[
+                        styles.dayCell,
+                        isMarked && styles.markedDayCell,
+                        today && styles.todayDayCell,
+                        selected && styles.selectedDayCell,
+                      ]}
+                      onPress={() => handleDayPress(dateObj)}
+                      onLongPress={() => toggleMarkDay(dateObj)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.dayNumberText,
+                          isMarked && styles.markedDayNumberText,
+                          today && styles.todayDayNumberText,
+                          selected && styles.selectedDayNumberText,
+                        ]}
+                      >
+                        {day}
+                      </Text>
 
-                {/* Status Indicator Icon / Dot */}
-                {isMarked ? (
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={12}
-                    color={GREEN}
-                    style={styles.checkIcon}
-                  />
-                ) : workout ? (
-                  <View
-                    style={[
-                      styles.workoutDot,
-                      selected && { backgroundColor: GREEN },
-                    ]}
-                  />
-                ) : (
-                  <View style={styles.emptyDot} />
-                )}
-              </TouchableOpacity>
-            );
-          })}
+                      {/* Status Indicator Icon / Dot */}
+                      {isMarked ? (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={12}
+                          color={GREEN}
+                          style={styles.checkIcon}
+                        />
+                      ) : workout ? (
+                        <View
+                          style={[
+                            styles.workoutDot,
+                            selected && { backgroundColor: GREEN },
+                          ]}
+                        />
+                      ) : (
+                        <View style={styles.emptyDot} />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         {/* Selected Date Summary & Manual Mark as Done Button */}
@@ -777,28 +793,31 @@ const styles = StyleSheet.create({
   },
   daysRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     marginBottom: 8,
-    paddingHorizontal: 4,
+  },
+  dayColContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dayOfWeekText: {
-    width: 38,
     textAlign: 'center',
     color: MUTED,
     fontSize: 12,
     fontWeight: '600',
   },
-  grid: {
+  weeksContainer: {
+    width: '100%',
+  },
+  weekRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    marginVertical: 3,
   },
   dayCell: {
     width: 38,
     height: 46,
     justifyContent: 'center',
     alignItems: 'center',
-    marginVertical: 3,
     borderRadius: 10,
     borderWidth: 1.5,
     borderColor: 'transparent',
