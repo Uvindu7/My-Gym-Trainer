@@ -31,26 +31,24 @@ export default function HomeScreen() {
     return `${y}-${m}-${d}`;
   };
 
-  // Marked Doing Days (Pre-populated with past workout days in current month)
-  const [completedDays, setCompletedDays] = useState<string[]>([
-    '2026-11-02',
-    '2026-11-04',
-    '2026-11-05',
-    '2026-11-07',
-    '2026-11-09',
-    '2026-11-11',
-    '2026-11-12',
-    '2026-11-14',
-    '2026-11-16',
-    '2026-11-18',
-  ]);
+  // Marked Doing Days (Manually marked by user - starts empty)
+  const [completedDays, setCompletedDays] = useState<string[]>([]);
 
-  // Toggle mark day as done
+  // Toggle mark day as done manually
   const toggleMarkDay = (dateObj: Date) => {
     const key = getDateKey(dateObj);
     setCompletedDays((prev) =>
       prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]
     );
+  };
+
+  // Handle tap on calendar day: select date or toggle if already selected
+  const handleDayPress = (dateObj: Date) => {
+    if (isDateSelected(dateObj)) {
+      toggleMarkDay(dateObj);
+    } else {
+      setSelectedDate(dateObj);
+    }
   };
 
   // --- Editable BMI & Metrics State ---
@@ -164,6 +162,12 @@ export default function HomeScreen() {
     return completedDays.filter((k) => k.startsWith(prefix)).length;
   }, [completedDays, year, month]);
 
+  // Monthly completion percentage
+  const completionPercentage = useMemo(() => {
+    if (totalWorkoutDaysInMonth === 0) return 0;
+    return Math.min(100, Math.round((completeDaysInMonth / totalWorkoutDaysInMonth) * 100));
+  }, [completeDaysInMonth, totalWorkoutDaysInMonth]);
+
   const getWorkoutForDay = (dateObj: Date) => {
     const day = dateObj.getDay();
     switch (day) {
@@ -245,7 +249,7 @@ export default function HomeScreen() {
         <Text style={styles.sectionTitle}>LIVE CALENDAR</Text>
         <View style={styles.countBadge}>
           <Ionicons name="flame" size={14} color={GREEN} />
-          <Text style={styles.countBadgeText}>{completeDaysInMonth} / {totalWorkoutDaysInMonth} Days</Text>
+          <Text style={styles.countBadgeText}>{completeDaysInMonth} / {totalWorkoutDaysInMonth} Complete</Text>
         </View>
       </View>
 
@@ -312,19 +316,20 @@ export default function HomeScreen() {
                 key={index}
                 style={[
                   styles.dayCell,
+                  isMarked && styles.markedDayCell,
+                  today && styles.todayDayCell,
                   selected && styles.selectedDayCell,
-                  today && !selected && styles.todayDayCell,
-                  isMarked && !selected && styles.markedDayCell,
                 ]}
-                onPress={() => setSelectedDate(dateObj)}
+                onPress={() => handleDayPress(dateObj)}
+                onLongPress={() => toggleMarkDay(dateObj)}
                 activeOpacity={0.7}
               >
                 <Text
                   style={[
                     styles.dayNumberText,
+                    isMarked && styles.markedDayNumberText,
+                    today && styles.todayDayNumberText,
                     selected && styles.selectedDayNumberText,
-                    today && !selected && styles.todayDayNumberText,
-                    isMarked && !selected && styles.markedDayNumberText,
                   ]}
                 >
                   {day}
@@ -333,16 +338,16 @@ export default function HomeScreen() {
                 {/* Status Indicator Icon / Dot */}
                 {isMarked ? (
                   <Ionicons
-                    name="checkmark"
-                    size={11}
-                    color={selected ? '#101210' : GREEN}
+                    name="checkmark-circle"
+                    size={12}
+                    color={GREEN}
                     style={styles.checkIcon}
                   />
                 ) : workout ? (
                   <View
                     style={[
                       styles.workoutDot,
-                      selected && { backgroundColor: '#101210' },
+                      selected && { backgroundColor: GREEN },
                     ]}
                   />
                 ) : (
@@ -353,7 +358,7 @@ export default function HomeScreen() {
           })}
         </View>
 
-        {/* Selected Date Summary & Mark as Done Button */}
+        {/* Selected Date Summary & Manual Mark as Done Button */}
         <View style={styles.selectedDateBanner}>
           <View style={styles.selectedDateInfo}>
             <Text style={styles.selectedDateLabel}>
@@ -366,9 +371,12 @@ export default function HomeScreen() {
             <Text style={styles.selectedDateWorkoutName}>
               {selectedWorkout.name}
             </Text>
+            <Text style={styles.selectedDateHint}>
+              {isSelectedDateMarked ? '✓ Marked as completed' : 'Tap to mark this day complete'}
+            </Text>
           </View>
 
-          {/* Mark / Unmark Doing Day Button */}
+          {/* Manual Mark / Unmark Doing Day Button */}
           <TouchableOpacity
             style={[
               styles.markButton,
@@ -379,7 +387,7 @@ export default function HomeScreen() {
           >
             <Ionicons
               name={isSelectedDateMarked ? 'checkmark-circle' : 'checkmark-circle-outline'}
-              size={16}
+              size={18}
               color={isSelectedDateMarked ? '#101210' : GREEN}
             />
             <Text
@@ -388,21 +396,49 @@ export default function HomeScreen() {
                 isSelectedDateMarked && styles.markButtonTextDone,
               ]}
             >
-              {isSelectedDateMarked ? 'Done' : 'Mark Done'}
+              {isSelectedDateMarked ? 'Done ✓' : 'Mark Done'}
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Monthly Summary Bar */}
-        <View style={styles.calendarFooterStats}>
-          <View style={styles.footerStatItem}>
-            <Text style={styles.footerStatValue}>{completeDaysInMonth}</Text>
-            <Text style={styles.footerStatLabel}>Complete Days</Text>
+        {/* COMPLETE DAY PROGRESS SECTION (UPDATES MANUALLY WITH USER MARKS) */}
+        <View style={styles.completeDaysSection}>
+          <View style={styles.completeDaysHeaderRow}>
+            <View style={styles.completeDaysTitleGroup}>
+              <Ionicons name="trophy-outline" size={15} color={GREEN} />
+              <Text style={styles.completeDaysTitle}>MONTHLY COMPLETION</Text>
+            </View>
+            <Text style={styles.completeDaysPercentText}>{completionPercentage}%</Text>
           </View>
-          <View style={styles.footerStatDivider} />
-          <View style={styles.footerStatItem}>
-            <Text style={styles.footerStatValue}>{totalWorkoutDaysInMonth}</Text>
-            <Text style={styles.footerStatLabel}>Total Workout Days</Text>
+
+          {/* Progress Bar */}
+          <View style={styles.progressBarTrack}>
+            <View
+              style={[
+                styles.progressBarFill,
+                { width: `${completionPercentage}%` },
+              ]}
+            />
+          </View>
+
+          {/* Complete Days & Workout Summary Tiles */}
+          <View style={styles.calendarFooterStats}>
+            <View style={styles.footerStatItem}>
+              <Text style={styles.footerStatValue}>{completeDaysInMonth}</Text>
+              <Text style={styles.footerStatLabel}>Complete Days</Text>
+            </View>
+            <View style={styles.footerStatDivider} />
+            <View style={styles.footerStatItem}>
+              <Text style={styles.footerStatValue}>
+                {Math.max(0, totalWorkoutDaysInMonth - completeDaysInMonth)}
+              </Text>
+              <Text style={styles.footerStatLabel}>Remaining Days</Text>
+            </View>
+            <View style={styles.footerStatDivider} />
+            <View style={styles.footerStatItem}>
+              <Text style={styles.footerStatValue}>{totalWorkoutDaysInMonth}</Text>
+              <Text style={styles.footerStatLabel}>Total Workout Days</Text>
+            </View>
           </View>
         </View>
       </View>
@@ -709,39 +745,41 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: 38,
-    height: 44,
+    height: 46,
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: 3,
     borderRadius: 10,
-  },
-  selectedDayCell: {
-    backgroundColor: GREEN,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: '#161915',
   },
   todayDayCell: {
-    borderWidth: 1.5,
-    borderColor: GREEN,
+    borderColor: '#4A5544',
   },
   markedDayCell: {
+    backgroundColor: '#1C2915',
+    borderColor: '#344E20',
+  },
+  selectedDayCell: {
+    borderColor: GREEN,
     backgroundColor: '#242F1C',
-    borderWidth: 1,
-    borderColor: '#384826',
   },
   dayNumberText: {
-    color: '#FFFFFF',
+    color: '#D8D8D8',
     fontSize: 14,
     fontWeight: '500',
   },
-  selectedDayNumberText: {
-    color: '#101210',
-    fontWeight: 'bold',
-  },
   todayDayNumberText: {
-    color: GREEN,
+    color: '#FFFFFF',
     fontWeight: 'bold',
   },
   markedDayNumberText: {
-    color: '#E0E0E0',
+    color: GREEN,
+    fontWeight: 'bold',
+  },
+  selectedDayNumberText: {
+    color: '#FFFFFF',
     fontWeight: 'bold',
   },
   workoutDot: {
@@ -782,13 +820,18 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginTop: 2,
   },
+  selectedDateHint: {
+    color: MUTED,
+    fontSize: 11,
+    marginTop: 3,
+  },
   markButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     backgroundColor: '#262D22',
     borderWidth: 1,
     borderColor: '#38452F',
@@ -807,6 +850,50 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: 'bold',
   },
+
+  /* Complete Days Progress Section */
+  completeDaysSection: {
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#282F24',
+  },
+  completeDaysHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  completeDaysTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  completeDaysTitle: {
+    color: '#DDDDDD',
+    fontSize: 12,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+  completeDaysPercentText: {
+    color: GREEN,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  progressBarTrack: {
+    height: 7,
+    backgroundColor: '#141813',
+    borderRadius: 4,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#262E22',
+    marginBottom: 12,
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: GREEN,
+    borderRadius: 4,
+  },
   calendarFooterStats: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -814,7 +901,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#151814',
     paddingVertical: 12,
     borderRadius: 12,
-    marginTop: 14,
     borderWidth: 1,
     borderColor: '#262D22',
   },
