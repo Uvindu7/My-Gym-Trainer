@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -16,15 +15,6 @@ const BACKGROUND = '#101210';
 const CARD = '#1C201B';
 const CARD_BORDER = '#30352D';
 const MUTED = '#888888';
-
-interface MetricEntry {
-  id: string;
-  date: string;
-  weight: number;
-  height: number;
-  age: number;
-  bmi: number;
-}
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -63,25 +53,36 @@ export default function HomeScreen() {
     );
   };
 
-  // --- BMI & Metrics State ---
+  // --- Editable BMI & Metrics State ---
   const [heightInput, setHeightInput] = useState('175');
   const [weightInput, setWeightInput] = useState('70');
   const [ageInput, setAgeInput] = useState('22');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeGraphTab, setActiveGraphTab] = useState<'weight' | 'bmi'>('weight');
+  const [savedData, setSavedData] = useState({
+    height: '175',
+    weight: '70',
+    age: '22',
+    bmi: '22.9',
+  });
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // History for graphs
-  const [history, setHistory] = useState<MetricEntry[]>([
-    { id: '1', date: '20 Oct', weight: 73.5, height: 175, age: 22, bmi: 24.0 },
-    { id: '2', date: '28 Oct', weight: 72.6, height: 175, age: 22, bmi: 23.7 },
-    { id: '3', date: '05 Nov', weight: 71.8, height: 175, age: 22, bmi: 23.4 },
-    { id: '4', date: '12 Nov', weight: 71.0, height: 175, age: 22, bmi: 23.2 },
-    { id: '5', date: '20 Nov', weight: 70.0, height: 175, age: 22, bmi: 22.9 },
-  ]);
+  // Calculate BMI and save metrics
+  const calculateAndSave = () => {
+    const h = parseFloat(heightInput);
+    const w = parseFloat(weightInput);
+    if (h > 0 && w > 0) {
+      const calculated = (w / Math.pow(h / 100, 2)).toFixed(1);
+      setSavedData({
+        height: heightInput,
+        weight: weightInput,
+        age: ageInput,
+        bmi: calculated,
+      });
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2500);
+    }
+  };
 
-  // Current Latest Metric
-  const latestMetric = history[history.length - 1];
-  const currentBMI = latestMetric ? latestMetric.bmi.toFixed(1) : '--';
+  const currentBMI = savedData.bmi;
 
   const getBMICategory = (bmi: number) => {
     if (bmi < 18.5) return { label: 'Underweight', color: '#60A5FA' };
@@ -90,35 +91,13 @@ export default function HomeScreen() {
     return { label: 'Obese', color: '#F87171' };
   };
 
-  const bmiCategory = latestMetric ? getBMICategory(latestMetric.bmi) : { label: 'Not Calculated', color: MUTED };
-
-  // Handle adding new metrics
-  const handleSaveMetrics = () => {
-    const h = parseFloat(heightInput);
-    const w = parseFloat(weightInput);
-    const a = parseInt(ageInput, 10);
-
-    if (h > 0 && w > 0 && a > 0) {
-      const hM = h / 100;
-      const bmiCalc = parseFloat((w / (hM * hM)).toFixed(1));
-
-      const now = new Date();
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const dateStr = `${now.getDate()} ${monthNames[now.getMonth()]}`;
-
-      const newEntry: MetricEntry = {
-        id: Date.now().toString(),
-        date: dateStr,
-        weight: w,
-        height: h,
-        age: a,
-        bmi: bmiCalc,
-      };
-
-      setHistory((prev) => [...prev, newEntry]);
-      setIsModalOpen(false);
+  const bmiCategory = useMemo(() => {
+    const bmiNum = parseFloat(savedData.bmi);
+    if (!isNaN(bmiNum)) {
+      return getBMICategory(bmiNum);
     }
-  };
+    return { label: 'Enter Metrics', color: MUTED };
+  }, [savedData.bmi]);
 
   // --- Live Calendar Logic ---
   const year = currentDate.getFullYear();
@@ -160,20 +139,30 @@ export default function HomeScreen() {
     setCurrentDate(new Date(year, month + direction, 1));
   };
 
-  // Count doing days in current viewing month
-  const currentMonthDoingCount = useMemo(() => {
-    const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-    return completedDays.filter((k) => k.startsWith(prefix)).length;
-  }, [completedDays, year, month]);
-
-  // Total doing days all time
-  const totalDoingDaysCount = completedDays.length;
-
   // Scheduled workout days: Mon(1), Wed(3), Thu(4), Sat(6)
   const isWorkoutDay = (dateObj: Date) => {
     const day = dateObj.getDay();
     return day === 1 || day === 3 || day === 4 || day === 6;
   };
+
+  // Total scheduled workout days in current viewing month
+  const totalWorkoutDaysInMonth = useMemo(() => {
+    let count = 0;
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    for (let d = 1; d <= totalDays; d++) {
+      const dateObj = new Date(year, month, d);
+      if (isWorkoutDay(dateObj)) {
+        count++;
+      }
+    }
+    return count;
+  }, [year, month]);
+
+  // Complete days (user marked done days in current viewing month)
+  const completeDaysInMonth = useMemo(() => {
+    const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+    return completedDays.filter((k) => k.startsWith(prefix)).length;
+  }, [completedDays, year, month]);
 
   const getWorkoutForDay = (dateObj: Date) => {
     const day = dateObj.getDay();
@@ -256,7 +245,7 @@ export default function HomeScreen() {
         <Text style={styles.sectionTitle}>LIVE CALENDAR</Text>
         <View style={styles.countBadge}>
           <Ionicons name="flame" size={14} color={GREEN} />
-          <Text style={styles.countBadgeText}>{currentMonthDoingCount} Doing Days</Text>
+          <Text style={styles.countBadgeText}>{completeDaysInMonth} / {totalWorkoutDaysInMonth} Days</Text>
         </View>
       </View>
 
@@ -407,12 +396,12 @@ export default function HomeScreen() {
         {/* Monthly Summary Bar */}
         <View style={styles.calendarFooterStats}>
           <View style={styles.footerStatItem}>
-            <Text style={styles.footerStatValue}>{currentMonthDoingCount}</Text>
-            <Text style={styles.footerStatLabel}>Complete Workout Days</Text>
+            <Text style={styles.footerStatValue}>{completeDaysInMonth}</Text>
+            <Text style={styles.footerStatLabel}>Complete Days</Text>
           </View>
           <View style={styles.footerStatDivider} />
           <View style={styles.footerStatItem}>
-            <Text style={styles.footerStatValue}>{totalDoingDaysCount}</Text>
+            <Text style={styles.footerStatValue}>{totalWorkoutDaysInMonth}</Text>
             <Text style={styles.footerStatLabel}>Total Workout Days</Text>
           </View>
         </View>
@@ -421,13 +410,12 @@ export default function HomeScreen() {
       {/* CURRENT BMI & BODY METRICS SECTION */}
       <View style={styles.bmiSectionHeader}>
         <Text style={styles.sectionTitle}>CURRENT BMI & BODY METRICS</Text>
-        <TouchableOpacity
-          style={styles.addMetricsButton}
-          onPress={() => setIsModalOpen(true)}
-        >
-          <Ionicons name="add-circle-outline" size={16} color={GREEN} />
-          <Text style={styles.addMetricsText}>Update</Text>
-        </TouchableOpacity>
+        {saveSuccess && (
+          <View style={styles.savedBadge}>
+            <Ionicons name="checkmark-circle" size={13} color={GREEN} />
+            <Text style={styles.savedBadgeText}>Saved</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.bmiCard}>
@@ -445,31 +433,88 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <TouchableOpacity
-            style={styles.calculatorIconBtn}
-            onPress={() => setIsModalOpen(true)}
-          >
-            <Ionicons name="fitness-outline" size={28} color={GREEN} />
-          </TouchableOpacity>
+          <View style={styles.calculatorIconBtn}>
+            <Ionicons name="fitness-outline" size={26} color={GREEN} />
+          </View>
         </View>
 
-        {/* Current Metrics Badges */}
+        {/* DIRECTLY EDITABLE HEIGHT, WEIGHT & AGE INPUT FIELDS */}
+        <Text style={styles.editHintText}>Enter your height, weight & age, then tap Save:</Text>
         <View style={styles.metricsRow}>
+          {/* Height Input */}
           <View style={styles.metricItem}>
             <Text style={styles.metricItemLabel}>HEIGHT</Text>
-            <Text style={styles.metricItemVal}>{latestMetric ? `${latestMetric.height} cm` : '--'}</Text>
+            <View style={styles.inlineInputBox}>
+              <TextInput
+                style={styles.inlineInputField}
+                value={heightInput}
+                onChangeText={setHeightInput}
+                keyboardType="numeric"
+                placeholder="175"
+                placeholderTextColor="#555555"
+                maxLength={4}
+                selectTextOnFocus
+              />
+              <Text style={styles.inlineInputUnit}>cm</Text>
+            </View>
           </View>
+
           <View style={styles.metricDivider} />
+
+          {/* Weight Input */}
           <View style={styles.metricItem}>
             <Text style={styles.metricItemLabel}>WEIGHT</Text>
-            <Text style={styles.metricItemVal}>{latestMetric ? `${latestMetric.weight} kg` : '--'}</Text>
+            <View style={styles.inlineInputBox}>
+              <TextInput
+                style={styles.inlineInputField}
+                value={weightInput}
+                onChangeText={setWeightInput}
+                keyboardType="numeric"
+                placeholder="70"
+                placeholderTextColor="#555555"
+                maxLength={5}
+                selectTextOnFocus
+              />
+              <Text style={styles.inlineInputUnit}>kg</Text>
+            </View>
           </View>
+
           <View style={styles.metricDivider} />
+
+          {/* Age Input */}
           <View style={styles.metricItem}>
             <Text style={styles.metricItemLabel}>AGE</Text>
-            <Text style={styles.metricItemVal}>{latestMetric ? `${latestMetric.age} yrs` : '--'}</Text>
+            <View style={styles.inlineInputBox}>
+              <TextInput
+                style={styles.inlineInputField}
+                value={ageInput}
+                onChangeText={setAgeInput}
+                keyboardType="numeric"
+                placeholder="22"
+                placeholderTextColor="#555555"
+                maxLength={3}
+                selectTextOnFocus
+              />
+              <Text style={styles.inlineInputUnit}>yrs</Text>
+            </View>
           </View>
         </View>
+
+        {/* Save Button */}
+        <TouchableOpacity
+          style={[styles.saveMetricsButton, saveSuccess && styles.saveMetricsButtonSuccess]}
+          onPress={calculateAndSave}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name={saveSuccess ? "checkmark-circle" : "save-outline"}
+            size={18}
+            color="#101210"
+          />
+          <Text style={styles.saveMetricsButtonText}>
+            {saveSuccess ? "Saved & Calculated!" : "Save & Calculate BMI"}
+          </Text>
+        </TouchableOpacity>
 
         {/* BMI Range Bar */}
         <View style={styles.rangeBarContainer}>
@@ -480,157 +525,13 @@ export default function HomeScreen() {
             <View style={[styles.rangeSegment, { backgroundColor: '#F87171', flex: 10 }]} />
           </View>
           <View style={styles.rangeLabels}>
-            <Text style={styles.rangeText}>Under</Text>
-            <Text style={[styles.rangeText, { color: GREEN }]}>Normal</Text>
-            <Text style={styles.rangeText}>Over</Text>
-            <Text style={styles.rangeText}>Obese</Text>
-          </View>
-        </View>
-
-        {/* GRAPH SECTION */}
-        <View style={styles.graphContainer}>
-          <View style={styles.graphTabs}>
-            <TouchableOpacity
-              style={[styles.graphTab, activeGraphTab === 'weight' && styles.activeGraphTab]}
-              onPress={() => setActiveGraphTab('weight')}
-            >
-              <Text style={[styles.graphTabText, activeGraphTab === 'weight' && styles.activeGraphTabText]}>
-                Weight Trend (kg)
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.graphTab, activeGraphTab === 'bmi' && styles.activeGraphTab]}
-              onPress={() => setActiveGraphTab('bmi')}
-            >
-              <Text style={[styles.graphTabText, activeGraphTab === 'bmi' && styles.activeGraphTabText]}>
-                BMI Trend
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Visual Trend Bars */}
-          <View style={styles.chartWrapper}>
-            {history.map((item, idx) => {
-              const val = activeGraphTab === 'weight' ? item.weight : item.bmi;
-              const values = history.map((h) => (activeGraphTab === 'weight' ? h.weight : h.bmi));
-              const min = Math.min(...values) - (activeGraphTab === 'weight' ? 1.5 : 0.8);
-              const max = Math.max(...values) + (activeGraphTab === 'weight' ? 1.5 : 0.8);
-              const percent = Math.max(20, Math.min(100, ((val - min) / (max - min || 1)) * 100));
-              const isLast = idx === history.length - 1;
-
-              return (
-                <View key={item.id} style={styles.chartCol}>
-                  <Text style={[styles.chartValText, isLast && { color: GREEN, fontWeight: 'bold' }]}>
-                    {val.toFixed(1)}
-                  </Text>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        { height: `${percent}%` },
-                        isLast ? { backgroundColor: GREEN } : { backgroundColor: '#384232' },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.chartDateText, isLast && { color: '#FFFFFF', fontWeight: 'bold' }]}>
-                    {item.date}
-                  </Text>
-                </View>
-              );
-            })}
+            <Text style={styles.rangeText}>Under (&lt;18.5)</Text>
+            <Text style={[styles.rangeText, { color: GREEN }]}>Normal (18.5–24.9)</Text>
+            <Text style={styles.rangeText}>Over (25–29.9)</Text>
+            <Text style={styles.rangeText}>Obese (≥30)</Text>
           </View>
         </View>
       </View>
-
-      {/* MODAL: ADD / UPDATE METRICS */}
-      <Modal
-        visible={isModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsModalOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Update Body Metrics</Text>
-              <TouchableOpacity onPress={() => setIsModalOpen(false)}>
-                <Ionicons name="close-circle-outline" size={26} color="#888888" />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.modalSub}>
-              Enter your current height, weight, and age to update your BMI and progress graphs.
-            </Text>
-
-            {/* Height Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Height (cm)</Text>
-              <TextInput
-                style={styles.input}
-                value={heightInput}
-                onChangeText={setHeightInput}
-                keyboardType="numeric"
-                placeholder="e.g. 175"
-                placeholderTextColor="#666666"
-              />
-            </View>
-
-            {/* Weight Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Weight (kg)</Text>
-              <TextInput
-                style={styles.input}
-                value={weightInput}
-                onChangeText={setWeightInput}
-                keyboardType="numeric"
-                placeholder="e.g. 70"
-                placeholderTextColor="#666666"
-              />
-            </View>
-
-            {/* Age Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Age</Text>
-              <TextInput
-                style={styles.input}
-                value={ageInput}
-                onChangeText={setAgeInput}
-                keyboardType="numeric"
-                placeholder="e.g. 22"
-                placeholderTextColor="#666666"
-              />
-            </View>
-
-            {/* Live BMI Preview inside modal */}
-            {parseFloat(heightInput) > 0 && parseFloat(weightInput) > 0 && (
-              <View style={styles.previewBox}>
-                <Text style={styles.previewLabel}>Calculated BMI:</Text>
-                <Text style={styles.previewValue}>
-                  {(parseFloat(weightInput) / Math.pow(parseFloat(heightInput) / 100, 2)).toFixed(1)}
-                </Text>
-              </View>
-            )}
-
-            {/* Action Buttons */}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setIsModalOpen(false)}
-              >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.saveButton}
-                onPress={handleSaveMetrics}
-              >
-                <Text style={styles.saveButtonText}>Save & Update</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* Footer */}
       <View style={styles.footer}>
@@ -941,17 +842,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 12,
+    marginTop: 10,
   },
-  addMetricsButton: {
+  savedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
+    backgroundColor: '#28361B',
     paddingVertical: 4,
     paddingHorizontal: 10,
-    backgroundColor: '#262D22',
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#394A24',
   },
-  addMetricsText: {
+  savedBadgeText: {
     color: GREEN,
     fontSize: 12,
     fontWeight: 'bold',
@@ -963,7 +868,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: CARD_BORDER,
     marginBottom: 20,
-    marginTop: 12,
   },
   bmiTopRow: {
     flexDirection: 'row',
@@ -997,46 +901,99 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   calculatorIconBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
+    width: 46,
+    height: 46,
+    borderRadius: 12,
     backgroundColor: '#27311F',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
+  editHintText: {
+    color: MUTED,
+    fontSize: 11,
+    marginTop: 14,
+    marginBottom: 6,
+  },
   metricsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     backgroundColor: '#151814',
-    paddingVertical: 14,
-    paddingHorizontal: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: 12,
-    marginTop: 18,
     borderWidth: 1,
     borderColor: '#262D22',
   },
   metricItem: {
+    flex: 1,
     alignItems: 'center',
   },
   metricItemLabel: {
     color: MUTED,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: 'bold',
+    letterSpacing: 0.5,
+    marginBottom: 4,
   },
-  metricItemVal: {
+  inlineInputBox: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    backgroundColor: '#22291E',
+    borderWidth: 1,
+    borderColor: '#333E2B',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    minWidth: 70,
+  },
+  inlineInputField: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: 'bold',
-    marginTop: 4,
+    padding: 0,
+    textAlign: 'center',
+    minWidth: 36,
+  },
+  inlineInputUnit: {
+    color: GREEN,
+    fontSize: 11,
+    fontWeight: '600',
+    marginLeft: 3,
   },
   metricDivider: {
     width: 1,
     backgroundColor: '#262D22',
+    marginHorizontal: 6,
+  },
+  saveMetricsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: GREEN,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 16,
+    shadowColor: GREEN,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  saveMetricsButtonSuccess: {
+    backgroundColor: '#95E328',
+  },
+  saveMetricsButtonText: {
+    color: '#101210',
+    fontSize: 14,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
   },
 
   rangeBarContainer: {
-    marginTop: 20,
+    marginTop: 18,
   },
   rangeBar: {
     height: 8,
@@ -1054,180 +1011,8 @@ const styles = StyleSheet.create({
   },
   rangeText: {
     color: MUTED,
-    fontSize: 11,
-    fontWeight: '500',
-  },
-
-  /* Graph Styles */
-  graphContainer: {
-    marginTop: 22,
-    paddingTop: 18,
-    borderTopWidth: 1,
-    borderTopColor: '#282F24',
-  },
-  graphTabs: {
-    flexDirection: 'row',
-    backgroundColor: '#151814',
-    padding: 3,
-    borderRadius: 10,
-    marginBottom: 16,
-  },
-  graphTab: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  activeGraphTab: {
-    backgroundColor: '#293520',
-  },
-  graphTabText: {
-    color: MUTED,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  activeGraphTabText: {
-    color: GREEN,
-    fontWeight: 'bold',
-  },
-  chartWrapper: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    height: 140,
-    paddingHorizontal: 6,
-    paddingTop: 20,
-  },
-  chartCol: {
-    alignItems: 'center',
-    width: 48,
-    height: '100%',
-    justifyContent: 'flex-end',
-  },
-  chartValText: {
-    color: MUTED,
-    fontSize: 11,
-    marginBottom: 6,
-  },
-  barTrack: {
-    width: 18,
-    height: 80,
-    backgroundColor: '#161A15',
-    borderRadius: 9,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  barFill: {
-    width: '100%',
-    borderRadius: 9,
-  },
-  chartDateText: {
-    color: MUTED,
     fontSize: 10,
-    marginTop: 8,
-  },
-
-  /* Modal Styles */
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: CARD,
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: 20,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: CARD_BORDER,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  modalTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  modalSub: {
-    color: MUTED,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 18,
-  },
-  inputGroup: {
-    marginBottom: 14,
-  },
-  inputLabel: {
-    color: '#DDDDDD',
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  input: {
-    backgroundColor: '#151814',
-    borderWidth: 1,
-    borderColor: '#30352D',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    color: '#FFFFFF',
-    fontSize: 15,
-  },
-  previewBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#232D1C',
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 6,
-    marginBottom: 16,
-  },
-  previewLabel: {
-    color: GREEN,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  previewValue: {
-    color: GREEN,
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 10,
-  },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#262D22',
-    alignItems: 'center',
-  },
-  cancelButtonText: {
-    color: '#DDDDDD',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  saveButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: GREEN,
-    alignItems: 'center',
-  },
-  saveButtonText: {
-    color: '#101210',
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontWeight: '500',
   },
 
   footer: {
