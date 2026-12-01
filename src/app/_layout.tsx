@@ -16,8 +16,8 @@ export default function RootLayout() {
           tabBarStyle: {
             backgroundColor: '#1C201B',
             borderTopColor: '#30352D',
-            height: 65,
-            paddingBottom: 8,
+            height: 68,
+            paddingBottom: 10,
             paddingTop: 8,
           },
         }}
