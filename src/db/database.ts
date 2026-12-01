@@ -18,6 +18,13 @@ export interface CompletedDayRecord {
   completed_at: string;
 }
 
+export interface UserProfile {
+  id?: number;
+  name: string | null;
+  avatar_uri: string | null;
+  updated_at?: string;
+}
+
 // Database instance reference
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 
@@ -68,6 +75,13 @@ export async function initDatabase(): Promise<void> {
         date TEXT PRIMARY KEY,
         workout_name TEXT,
         completed_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS user_profile (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT,
+        avatar_uri TEXT,
+        updated_at TEXT NOT NULL
       );
     `);
     console.log('SQLite database initialized successfully');
@@ -237,6 +251,93 @@ export async function isDayCompleted(date: string): Promise<boolean> {
     );
     return !!record;
   } catch {
+    return false;
+  }
+}
+
+/**
+ * Get the stored user profile (name and account image)
+ */
+export async function getUserProfile(): Promise<UserProfile | null> {
+  const db = getDatabase();
+  if (!db) {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem('my_gym_trainer_user_profile');
+      if (stored) {
+        try {
+          return JSON.parse(stored);
+        } catch {}
+      }
+    }
+    return null;
+  }
+
+  try {
+    const row = await db.getFirstAsync<UserProfile>(
+      'SELECT * FROM user_profile WHERE id = 1'
+    );
+    return row || null;
+  } catch (error) {
+    console.error('Error fetching user profile from SQLite:', error);
+    return null;
+  }
+}
+
+/**
+ * Save or update the user profile (name and/or account image).
+ * Passing null removes the respective field from the database.
+ */
+export async function saveUserProfile(
+  name: string | null,
+  avatarUri: string | null
+): Promise<UserProfile | null> {
+  const cleanName = name && name.trim().length > 0 ? name.trim() : null;
+  const cleanAvatar = avatarUri && avatarUri.trim().length > 0 ? avatarUri : null;
+  const now = new Date().toISOString();
+  const profile: UserProfile = {
+    id: 1,
+    name: cleanName,
+    avatar_uri: cleanAvatar,
+    updated_at: now,
+  };
+
+  const db = getDatabase();
+  if (!db) {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('my_gym_trainer_user_profile', JSON.stringify(profile));
+    }
+    return profile;
+  }
+
+  try {
+    await db.runAsync(
+      'INSERT OR REPLACE INTO user_profile (id, name, avatar_uri, updated_at) VALUES (1, ?, ?, ?)',
+      [cleanName, cleanAvatar, now]
+    );
+    return profile;
+  } catch (error) {
+    console.error('Error saving user profile to SQLite:', error);
+    return null;
+  }
+}
+
+/**
+ * Delete the stored user profile completely
+ */
+export async function deleteUserProfile(): Promise<boolean> {
+  const db = getDatabase();
+  if (!db) {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('my_gym_trainer_user_profile');
+    }
+    return true;
+  }
+
+  try {
+    await db.runAsync('DELETE FROM user_profile WHERE id = 1');
+    return true;
+  } catch (error) {
+    console.error('Error deleting user profile from SQLite:', error);
     return false;
   }
 }

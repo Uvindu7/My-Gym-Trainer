@@ -13,9 +13,17 @@ export interface CompletedDayRecord {
   completed_at: string;
 }
 
+export interface UserProfile {
+  id?: number;
+  name: string | null;
+  avatar_uri: string | null;
+  updated_at?: string;
+}
+
 const STORAGE_KEYS = {
   USER_METRICS: 'my_gym_trainer_user_metrics',
   COMPLETED_DAYS: 'my_gym_trainer_completed_days',
+  USER_PROFILE: 'my_gym_trainer_user_profile',
 };
 
 /**
@@ -112,4 +120,54 @@ export async function toggleCompletedDay(
 export async function isDayCompleted(date: string): Promise<boolean> {
   const days = await getCompletedDays();
   return days.includes(date);
+}
+
+export async function getUserProfile(): Promise<UserProfile | null> {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const data = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
+      if (data) {
+        return JSON.parse(data);
+      }
+    }
+  } catch (e) {
+    console.error('Error reading user profile on web:', e);
+  }
+  return null;
+}
+
+export async function saveUserProfile(
+  name: string | null,
+  avatarUri: string | null
+): Promise<UserProfile | null> {
+  const cleanName = name && name.trim().length > 0 ? name.trim() : null;
+  const cleanAvatar = avatarUri && avatarUri.trim().length > 0 ? avatarUri : null;
+  const profile: UserProfile = {
+    id: 1,
+    name: cleanName,
+    avatar_uri: cleanAvatar,
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(profile));
+    }
+    return profile;
+  } catch (e) {
+    console.error('Error saving user profile on web:', e);
+    return null;
+  }
+}
+
+export async function deleteUserProfile(): Promise<boolean> {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.USER_PROFILE);
+    }
+    return true;
+  } catch (e) {
+    console.error('Error deleting user profile on web:', e);
+    return false;
+  }
 }
